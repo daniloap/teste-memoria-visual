@@ -1,4 +1,10 @@
 /**
+ * @OnlyCurrentDoc
+ */
+// A anotação acima limita a autorização do script à planilha em que ele está
+// instalado; sem ela, o Google pediria acesso a todas as planilhas da conta.
+
+/**
  * Memória de padrões: recebe os resultados enviados pela página e grava na planilha.
  *
  * Instalação (uma vez):
