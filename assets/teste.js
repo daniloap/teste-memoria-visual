@@ -10,6 +10,7 @@
   // ------------------------------------------------------------------
   // Parâmetros da tarefa
   // ------------------------------------------------------------------
+  var VERSAO = '1.1.0';
   var GRADES = [[2, 2], [2, 3], [3, 3], [3, 4], [4, 4], [4, 5], [5, 5], [5, 6]]; // [colunas, linhas]
   var NIVEL_INICIAL = 2;        // casas preenchidas no primeiro nível
   var NIVEL_FINAL = 15;         // casas preenchidas no último nível
@@ -17,6 +18,7 @@
   var TEMPO_PREPARO = 800;      // ms com a grade vazia antes do padrão
   var TEMPO_EXPOSICAO = 3000;   // ms com o padrão visível
   var TEMPO_INTERVALO = 1000;   // ms sem a grade antes da resposta
+  var TEMPO_LIMITE_ENVIO = 20000; // ms de espera pela resposta da planilha
 
   // ------------------------------------------------------------------
   // Lógica pura
@@ -103,11 +105,36 @@
     };
   }
 
-  function paraCsv(tentativas) {
-    var linhas = ['ordem;nivel;tentativa;colunas;linhas;padrao;resposta;casas_certas;correta;tempo_resposta_ms'];
+  // Confere os campos opcionais de identificação. Campo vazio vira null.
+  function validarIdentificacao(codigo, idadeTexto, estudoTexto) {
+    function inteiro(texto, minimo, maximo) {
+      var t = String(texto == null ? '' : texto).trim();
+      if (t === '') return { valor: null, valido: true };
+      var n = Number(t);
+      return { valor: n, valido: /^\d{1,3}$/.test(t) && n >= minimo && n <= maximo };
+    }
+    var idade = inteiro(idadeTexto, 6, 110);
+    var estudo = inteiro(estudoTexto, 0, 30);
+    var erro = null;
+    if (!idade.valido) erro = 'Informe a idade em anos completos, entre 6 e 110, ou deixe o campo vazio.';
+    else if (!estudo.valido) erro = 'Informe os anos de estudo com um número entre 0 e 30, ou deixe o campo vazio.';
+    return {
+      erro: erro,
+      codigo: String(codigo == null ? '' : codigo).replace(/[;"\r\n\t]/g, ' ').trim().slice(0, 20),
+      idade: idade.valido ? idade.valor : null,
+      anosEstudo: estudo.valido ? estudo.valor : null
+    };
+  }
+
+  function vazioSeNulo(v) { return v == null ? '' : v; }
+
+  function paraCsv(tentativas, sessao) {
+    var s = sessao || {};
+    var linhas = ['id;codigo;idade;anos_estudo;ordem;nivel;tentativa;colunas;linhas;padrao;resposta;casas_certas;correta;tempo_resposta_ms'];
     tentativas.forEach(function (t, i) {
       var mais1 = function (c) { return c + 1; };
       linhas.push([
+        s.id || '', s.codigo || '', vazioSeNulo(s.idade), vazioSeNulo(s.anosEstudo),
         i + 1, t.nivel, t.tentativa, t.colunas, t.linhas,
         t.alvo.map(mais1).join(' '), t.resposta.map(mais1).join(' '),
         t.acertos.length, t.correta ? 1 : 0, Math.round(t.tempoMs)
@@ -116,12 +143,37 @@
     return linhas.join('\r\n') + '\r\n';
   }
 
+  // Conteúdo enviado à planilha. Os índices das casas seguem base zero;
+  // o script da planilha confere tudo e recalcula os indicadores.
+  function montarEnvio(sessao, tentativas) {
+    return {
+      id: sessao.id,
+      versao: VERSAO,
+      iniciado_em: sessao.iniciadoEm,
+      codigo: sessao.codigo || '',
+      idade: sessao.idade == null ? null : sessao.idade,
+      anos_estudo: sessao.anosEstudo == null ? null : sessao.anosEstudo,
+      ordem_no_aparelho: sessao.ordem,
+      interrupcoes: sessao.interrupcoes,
+      tela_largura: sessao.telaLargura,
+      tela_altura: sessao.telaAltura,
+      toque: !!sessao.toque,
+      tentativas: tentativas.map(function (t) {
+        return {
+          nivel: t.nivel, tentativa: t.tentativa, colunas: t.colunas, linhas: t.linhas,
+          padrao: t.alvo, resposta: t.resposta, tempo_ms: Math.round(t.tempoMs)
+        };
+      })
+    };
+  }
+
   var logica = {
-    GRADES: GRADES, NIVEL_INICIAL: NIVEL_INICIAL, NIVEL_FINAL: NIVEL_FINAL,
+    VERSAO: VERSAO, GRADES: GRADES, NIVEL_INICIAL: NIVEL_INICIAL, NIVEL_FINAL: NIVEL_FINAL,
     TENTATIVAS_POR_NIVEL: TENTATIVAS_POR_NIVEL,
     gradePara: gradePara, sortearPadrao: sortearPadrao, corrigir: corrigir,
     estadoInicial: estadoInicial, proximoEstado: proximoEstado,
-    resumir: resumir, paraCsv: paraCsv
+    resumir: resumir, validarIdentificacao: validarIdentificacao,
+    paraCsv: paraCsv, montarEnvio: montarEnvio
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = logica;
   if (typeof window !== 'undefined') window.MemoriaDePadroes = logica;
@@ -134,8 +186,12 @@
     var telaInstrucoes = document.getElementById('tela-instrucoes');
     if (!telaInstrucoes) return; // este arquivo só age na página do teste
 
+    var config = window.MEMORIA_CONFIG || {};
+    var endpoint = typeof config.endpoint === 'string' ? config.endpoint.trim() : '';
+
     var telas = {
       instrucoes: telaInstrucoes,
+      identificacao: document.getElementById('tela-identificacao'),
       tentativa: document.getElementById('tela-tentativa'),
       pausa: document.getElementById('tela-pausa'),
       resultado: document.getElementById('tela-resultado')
@@ -149,7 +205,12 @@
     var elPausaGrade = document.getElementById('pausa-grade');
     var btnPausaPrincipal = document.getElementById('pausa-principal');
     var btnPausaSecundario = document.getElementById('pausa-secundario');
+    var elEnvio = document.getElementById('envio-situacao');
+    var btnReenviar = document.getElementById('btn-reenviar');
 
+    var participante = { codigo: '', idade: null, anosEstudo: null, enviar: false };
+    var ordemNoAparelho = 0;  // quantas vezes o teste foi iniciado nesta página
+    var sessao = null;        // dados da aplicação em andamento
     var estado = null;        // progressão do teste
     var tentativas = [];      // registro das tentativas pontuadas
     var atual = null;         // tentativa em andamento
@@ -170,6 +231,12 @@
       if (detalhe) elOrientacao.appendChild(document.createTextNode(detalhe));
     }
     function casas(n) { return n + (n === 1 ? ' casa' : ' casas'); }
+    function novoId() {
+      if (window.crypto && typeof window.crypto.randomUUID === 'function') return window.crypto.randomUUID();
+      var s = '';
+      for (var i = 0; i < 32; i++) s += Math.floor(Math.random() * 16).toString(16);
+      return s;
+    }
 
     function montarGrade(el, colunas, linhas, interativa) {
       el.innerHTML = '';
@@ -207,7 +274,35 @@
       btnPausaPrincipal.focus();
     }
 
-    // Uma tentativa: preparo, exposição, intervalo e resposta.
+    // ---------------- Identificação ----------------
+    document.getElementById('bloco-envio').hidden = !endpoint;
+    document.getElementById('btn-continuar').addEventListener('click', function () {
+      mostrar('identificacao');
+      document.getElementById('identificacao-titulo').focus();
+    });
+    document.getElementById('form-identificacao').addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      var v = validarIdentificacao(
+        document.getElementById('campo-codigo').value,
+        document.getElementById('campo-idade').value,
+        document.getElementById('campo-estudo').value
+      );
+      var elErro = document.getElementById('erro-identificacao');
+      elErro.hidden = !v.erro;
+      elErro.textContent = v.erro || '';
+      if (v.erro) return;
+      participante = {
+        codigo: v.codigo, idade: v.idade, anosEstudo: v.anosEstudo,
+        enviar: !!endpoint && document.getElementById('campo-enviar').checked
+      };
+      iniciarTentativa(true);
+    });
+
+    document.getElementById('form-identificacao').addEventListener('input', function () {
+      document.getElementById('erro-identificacao').hidden = true;
+    });
+
+    // ---------------- Uma tentativa: preparo, exposição, intervalo e resposta ----------------
     function iniciarTentativa(treino) {
       cancelarTemporizadores();
       var nivel = treino ? NIVEL_INICIAL : estado.nivel;
@@ -320,6 +415,7 @@
       cancelarTemporizadores();
       var treino = atual.treino;
       atual.fase = 'fim';
+      if (!treino && sessao) sessao.interrupcoes++;
       pausa({
         titulo: 'Tentativa interrompida',
         texto: 'A página saiu da tela antes da resposta. A tentativa será refeita com outro padrão.',
@@ -328,6 +424,17 @@
     });
 
     function comecarTeste() {
+      ordemNoAparelho++;
+      sessao = {
+        id: novoId(),
+        iniciadoEm: new Date().toISOString(),
+        codigo: participante.codigo, idade: participante.idade, anosEstudo: participante.anosEstudo,
+        ordem: ordemNoAparelho,
+        interrupcoes: 0,
+        telaLargura: window.screen ? window.screen.width : 0,
+        telaAltura: window.screen ? window.screen.height : 0,
+        toque: !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches)
+      };
       estado = estadoInicial();
       tentativas = [];
       iniciarTentativa(false);
@@ -350,14 +457,21 @@
       }
       return el;
     }
+    function texto(id, valor) { document.getElementById(id).textContent = valor; }
 
     function mostrarResultado() {
       var r = resumir(tentativas);
-      document.getElementById('res-amplitude').textContent = r.amplitude ? casas(r.amplitude) : 'menor que ' + NIVEL_INICIAL;
-      document.getElementById('res-corretas').textContent = r.corretas + ' de ' + r.total;
-      document.getElementById('res-casas').textContent =
-        r.casasCertas + ' de ' + r.casasAlvo + ' (' + numero(100 * r.casasCertas / r.casasAlvo, 0) + '%)';
-      document.getElementById('res-tempo').textContent = numero(r.tempoMedioMs / 1000, 1) + ' s';
+      texto('res-amplitude', r.amplitude ? casas(r.amplitude) : 'menor que ' + NIVEL_INICIAL);
+      texto('res-corretas', r.corretas + ' de ' + r.total);
+      texto('res-casas', r.casasCertas + ' de ' + r.casasAlvo + ' (' + numero(100 * r.casasCertas / r.casasAlvo, 0) + '%)');
+      texto('res-tempo', numero(r.tempoMedioMs / 1000, 1) + ' s');
+
+      texto('res-data', new Date(sessao.iniciadoEm).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }));
+      texto('res-codigo', sessao.codigo || 'não informado');
+      texto('res-idade', sessao.idade == null ? 'não informada' : sessao.idade + ' anos');
+      texto('res-estudo', sessao.anosEstudo == null ? 'não informados' : String(sessao.anosEstudo));
+      texto('res-aparelho', sessao.telaLargura + ' por ' + sessao.telaAltura + (sessao.toque ? ', tela de toque' : ', sem tela de toque'));
+      texto('res-aplicacao', sessao.ordem + 'ª neste aparelho' + (sessao.interrupcoes ? ', ' + sessao.interrupcoes + ' tentativa(s) refeita(s) por interrupção' : ''));
 
       var corpo = document.getElementById('registro-corpo');
       corpo.innerHTML = '';
@@ -396,12 +510,52 @@
 
       mostrar('resultado');
       document.getElementById('resultado-titulo').focus();
+      enviarResultado();
     }
 
-    document.getElementById('btn-treino').addEventListener('click', function () { iniciarTentativa(true); });
+    // ---------------- Envio para a planilha (só com autorização) ----------------
+    function situacaoDoEnvio(mensagem, permitirNovaTentativa) {
+      elEnvio.hidden = !mensagem;
+      elEnvio.textContent = mensagem || '';
+      btnReenviar.hidden = !permitirNovaTentativa;
+    }
+    function enviarResultado() {
+      if (!endpoint || !participante.enviar) {
+        situacaoDoEnvio(endpoint ? 'Este resultado não foi enviado. Ele existe só neste aparelho.' : '', false);
+        return;
+      }
+      var envio = montarEnvio(sessao, tentativas);
+      var idDoEnvio = sessao.id;
+      situacaoDoEnvio('Enviando o resultado para a planilha.', false);
+
+      var controle = typeof AbortController === 'function' ? new AbortController() : null;
+      var limite = setTimeout(function () { if (controle) controle.abort(); }, TEMPO_LIMITE_ENVIO);
+      fetch(endpoint, {
+        method: 'POST',
+        // text/plain evita a consulta prévia (preflight), que o Apps Script não responde
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(envio),
+        signal: controle ? controle.signal : undefined
+      })
+        .then(function (resposta) { return resposta.json(); })
+        .then(function (corpo) {
+          clearTimeout(limite);
+          if (!sessao || sessao.id !== idDoEnvio) return;
+          if (corpo && corpo.ok) situacaoDoEnvio('Resultado enviado para a planilha.', false);
+          else situacaoDoEnvio('A planilha recusou o resultado' + (corpo && corpo.erro ? ' (' + corpo.erro + ')' : '') + '. Baixe o CSV para não perder os dados.', true);
+        })
+        .catch(function () {
+          clearTimeout(limite);
+          if (!sessao || sessao.id !== idDoEnvio) return;
+          situacaoDoEnvio('Não foi possível confirmar o envio. Verifique a conexão e tente de novo, ou baixe o CSV.', true);
+        });
+    }
+
+    btnReenviar.addEventListener('click', enviarResultado);
     document.getElementById('btn-refazer').addEventListener('click', comecarTeste);
+    document.getElementById('btn-imprimir').addEventListener('click', function () { window.print(); });
     document.getElementById('btn-csv').addEventListener('click', function () {
-      var blob = new Blob(['﻿' + paraCsv(tentativas)], { type: 'text/csv;charset=utf-8' });
+      var blob = new Blob(['﻿' + paraCsv(tentativas, sessao)], { type: 'text/csv;charset=utf-8' });
       var url = URL.createObjectURL(blob);
       var a = document.createElement('a');
       a.href = url;

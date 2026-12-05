@@ -32,11 +32,47 @@
         <li>Marque a quantidade de casas pedida e toque em Confirmar resposta. Para trocar, toque de novo em uma casa marcada.</li>
         <li>Cada nível tem duas tentativas. O teste termina quando as duas têm erro.</li>
       </ol>
-      <p class="texto">Faça em um lugar sem interrupções e mantenha a tela acesa. Comece por um treino, que não conta no resultado.</p>
+      <p class="texto">Faça em um lugar sem interrupções e mantenha a tela acesa. Antes do teste há um treino, que não conta no resultado.</p>
       <div class="acoes">
-        <button class="botao" type="button" id="btn-treino">Fazer o treino</button>
+        <button class="botao" type="button" id="btn-continuar">Continuar</button>
       </div>
       <noscript><p class="aviso">O teste precisa de JavaScript ativado no navegador.</p></noscript>
+    </section>
+
+    <section class="tela" id="tela-identificacao" hidden>
+      <h1 id="identificacao-titulo" tabindex="-1">Antes de começar</h1>
+      <p class="introducao">Os campos são opcionais. Eles aparecem no relatório e permitem comparar grupos.</p>
+      <form id="form-identificacao" novalidate>
+        <div class="campo">
+          <label for="campo-codigo">Código da turma ou da atividade</label>
+          <input id="campo-codigo" type="text" maxlength="20" autocomplete="off" autocapitalize="characters" aria-describedby="dica-codigo">
+          <p class="dica" id="dica-codigo">Use o código informado por quem organiza a atividade. Não escreva seu nome.</p>
+        </div>
+        <div class="campo-dupla">
+          <div class="campo">
+            <label for="campo-idade">Idade, em anos</label>
+            <input id="campo-idade" type="text" inputmode="numeric" maxlength="3" autocomplete="off">
+          </div>
+          <div class="campo">
+            <label for="campo-estudo">Anos de estudo</label>
+            <input id="campo-estudo" type="text" inputmode="numeric" maxlength="2" autocomplete="off" aria-describedby="dica-estudo">
+          </div>
+        </div>
+        <p class="dica" id="dica-estudo">Anos de estudo: conte a partir do 1º ano do ensino fundamental.</p>
+
+        <div class="autorizacao" id="bloco-envio" hidden>
+          <label for="campo-enviar">
+            <input id="campo-enviar" type="checkbox">
+            <span>Enviar meu resultado, sem identificação, para a planilha de quem organiza esta atividade.</span>
+          </label>
+          <p class="dica">São enviados os campos acima, o registro de cada tentativa e o tamanho da tela. A planilha não recebe nome, e-mail nem endereço de rede. Sem esta marcação, nada sai do aparelho.</p>
+        </div>
+
+        <p class="erro" id="erro-identificacao" role="alert" hidden></p>
+        <div class="acoes">
+          <button class="botao" type="submit">Fazer o treino</button>
+        </div>
+      </form>
     </section>
 
     <section class="tela" id="tela-tentativa" hidden>
@@ -63,7 +99,18 @@
     </section>
 
     <section class="tela" id="tela-resultado" hidden>
+      <p class="so-impressao origem">Memória de padrões: relatório individual. Demonstração sem normas e sem valor diagnóstico.</p>
       <h1 id="resultado-titulo" tabindex="-1">Resultado</h1>
+
+      <dl class="ficha">
+        <div><dt>Data</dt><dd id="res-data"></dd></div>
+        <div><dt>Código</dt><dd id="res-codigo"></dd></div>
+        <div><dt>Idade</dt><dd id="res-idade"></dd></div>
+        <div><dt>Anos de estudo</dt><dd id="res-estudo"></dd></div>
+        <div><dt>Tela</dt><dd id="res-aparelho"></dd></div>
+        <div><dt>Aplicação</dt><dd id="res-aplicacao"></dd></div>
+      </dl>
+
       <dl class="resumo">
         <dt>Amplitude <span>Maior nível com pelo menos uma tentativa correta</span></dt>
         <dd id="res-amplitude"></dd>
@@ -96,20 +143,28 @@
         <li><span class="mini"><i class="o"></i></span> casa omitida</li>
       </ul>
 
-      <div class="acoes">
-        <button class="botao" type="button" id="btn-refazer">Refazer o teste</button>
-        <button class="botao botao--secundario" type="button" id="btn-csv">Baixar resultados em CSV</button>
+      <div class="envio nao-imprimir">
+        <p id="envio-situacao" role="status" hidden></p>
+        <button class="botao botao--secundario" type="button" id="btn-reenviar" hidden>Tentar enviar de novo</button>
       </div>
-      <p class="aviso">Este resultado não tem normas de comparação e não serve para diagnóstico. Os padrões são sorteados a cada tentativa, e o desempenho varia com o aparelho e o ambiente. Ao fechar ou recarregar a página, o resultado é apagado.</p>
+
+      <div class="acoes">
+        <button class="botao" type="button" id="btn-imprimir">Imprimir ou salvar em PDF</button>
+        <button class="botao botao--secundario" type="button" id="btn-csv">Baixar resultados em CSV</button>
+        <button class="botao botao--secundario" type="button" id="btn-refazer">Refazer o teste</button>
+      </div>
+      <p class="aviso">Este resultado não tem normas de comparação e não serve para diagnóstico. Os padrões são sorteados a cada tentativa, e o desempenho varia com o aparelho e o ambiente. <span class="nao-imprimir">Ao fechar ou recarregar a página, o resultado é apagado deste aparelho.</span></p>
+      <p class="so-impressao parametros">Aplicação: exposição de 3 segundos, intervalo de 1 segundo, duas tentativas por nível, padrões sorteados. Amplitude é o maior nível com pelo menos uma tentativa correta. Versão 1.1.0 da tarefa, em daniloap.github.io/teste-memoria-visual</p>
     </section>
 
   </main>
 
   <footer class="rodape">
-    <p>Demonstração sem normas e sem valor diagnóstico. Nenhum dado é coletado.</p>
+    <p>Demonstração sem normas e sem valor diagnóstico. O resultado só é enviado com a sua autorização.</p>
     <p><a href="https://github.com/daniloap/teste-memoria-visual">Código no GitHub</a></p>
   </footer>
 
+  <script src="assets/config.js"></script>
   <script src="assets/teste.js"></script>
 </body>
 </html>

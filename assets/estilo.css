@@ -195,6 +195,33 @@ a:hover { color: var(--anil); }
 .legenda li { display: flex; align-items: center; gap: 0.4rem; }
 .legenda .mini { --colunas: 1; }
 
+/* Identificação e envio */
+
+.campo { margin-top: 1.25rem; }
+.campo label { display: block; font-weight: 700; }
+.campo input {
+  font: inherit; color: inherit; width: 100%; margin-top: 0.35rem;
+  padding: 0.7rem 0.8rem; background: var(--folha);
+  border: 2px solid var(--tinta); border-radius: 6px;
+}
+.campo-dupla { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; align-items: end; }
+.dica { margin-top: 0.4rem; font-size: 0.9rem; color: var(--tinta-suave); }
+.autorizacao { margin-top: 1.75rem; padding-top: 1.25rem; border-top: 1px solid var(--linha); }
+.autorizacao label { display: flex; gap: 0.75rem; align-items: flex-start; font-weight: 700; cursor: pointer; }
+.autorizacao input { width: 1.4rem; height: 1.4rem; margin: 0.15rem 0 0; flex: none; accent-color: var(--anil); }
+.erro { color: var(--erro); font-weight: 700; }
+.erro[hidden], .envio p[hidden], .botao[hidden] { display: none; }
+
+.ficha {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem 1.25rem;
+  margin-top: 1.25rem; font-size: 0.9375rem;
+}
+.ficha dt { font-size: 0.875rem; color: var(--tinta-suave); }
+.ficha dd { margin: 0; }
+
+.envio { margin-top: 2rem; }
+.envio p { margin: 0 0 0.75rem; font-weight: 700; }
+
 /* Rodapé */
 
 .rodape {
@@ -206,4 +233,33 @@ a:hover { color: var(--anil); }
 
 @media (prefers-reduced-motion: no-preference) {
   .casa { transition: background-color 90ms linear; }
+}
+
+/* Relatório individual: impressão ou PDF */
+
+.so-impressao { display: none; }
+
+@media print {
+  @page { margin: 16mm; }
+  html { font-size: 10pt; }
+  body { background: #fff; display: block; min-height: 0; line-height: 1.45; }
+  .topo, .rodape, .pular, .acoes, .nao-imprimir { display: none !important; }
+  .so-impressao { display: block; }
+  .pagina { max-width: none; padding: 0; }
+  .origem { margin: 0 0 0.6rem; font-size: 0.9rem; color: var(--tinta-suave); }
+  .parametros { margin-top: 1.25rem; font-size: 0.85rem; color: var(--tinta-suave); }
+  h1 { font-size: 1.9rem; }
+  .ficha { grid-template-columns: repeat(3, 1fr); }
+  .resumo { margin-top: 1rem; }
+  .resumo dt, .resumo dd { padding: 0.35rem 0; }
+  .resumo dd { font-size: 1.1rem; }
+  .rolagem { overflow: visible; margin-top: 1.25rem; }
+  .registro caption { font-size: 1.15rem; padding-bottom: 0.4rem; }
+  .registro th, .registro td { padding: 0.28rem 0.5rem 0.28rem 0; }
+  .registro tr { break-inside: avoid; }
+  .legenda { margin-top: 0.6rem; }
+  .aviso { margin-top: 1.25rem; break-inside: avoid; }
+  .mini i, .resumo, .registro th, .registro td {
+    -webkit-print-color-adjust: exact; print-color-adjust: exact;
+  }
 }
