@@ -8,5 +8,5 @@
  * O script e as instruções estão na pasta apps-script do repositório.
  */
 window.MEMORIA_CONFIG = {
-  endpoint: ''
+  endpoint: 'https://script.google.com/macros/s/AKfycbxvlmWG293IxnTbTy7WetAL3jNHgq_L3OmhbR8KtYBgq8xsMHJsuOWs9TLCnrYaofxa/exec'
 };
