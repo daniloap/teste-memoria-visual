@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sobre | Memória de padrões</title>
-  <meta name="description" content="O que a tarefa de amplitude de padrões visuais exige, como é pontuada e quais são os seus limites.">
+  <meta name="description" content="O que a tarefa de amplitude de padrões visuais exige, de onde vem o procedimento, o que difere do teste original e quais são os seus limites.">
   <meta name="theme-color" content="#F1F4F0">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23F1F4F0'/%3E%3Crect x='4' y='4' width='11' height='11' rx='2' fill='%232440C9'/%3E%3Crect x='17' y='4' width='11' height='11' rx='2' fill='%23fff' stroke='%2317212B' stroke-width='2'/%3E%3Crect x='4' y='17' width='11' height='11' rx='2' fill='%23fff' stroke='%2317212B' stroke-width='2'/%3E%3Crect x='17' y='17' width='11' height='11' rx='2' fill='%232440C9'/%3E%3C/svg%3E">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23fff'/%3E%3Crect x='3' y='3' width='13' height='13' fill='%2317212B'/%3E%3Crect x='16' y='16' width='13' height='13' fill='%2317212B'/%3E%3Cpath d='M3 3h26v26H3zM16 3v26M3 16h26' fill='none' stroke='%2317212B' stroke-width='2'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="assets/estilo.css">
 </head>
 <body>
@@ -24,46 +24,60 @@
 
   <main class="pagina texto" id="conteudo">
     <h1>Sobre a tarefa</h1>
-    <p class="introducao">Uma tarefa de amplitude de padrões visuais: quantas casas de uma grade a pessoa consegue reter por um intervalo curto e reproduzir sem erro.</p>
+    <p class="introducao">Uma tarefa de amplitude de padrões visuais: quantas casas de uma matriz a pessoa consegue reter por um intervalo curto e reproduzir sem erro.</p>
 
     <h2>O que a tarefa exige</h2>
-    <p>Memória de curto prazo visuoespacial (capacidade de reter, por poucos segundos, a aparência e a posição de estímulos visuais). No modelo de memória de trabalho de Baddeley e Hitch, essa retenção é atribuída ao esboço visuoespacial (componente que mantém a informação visual e espacial enquanto ela é usada).</p>
-    <p>O padrão aparece inteiro, de uma só vez. Por isso a tarefa depende mais do componente visual da memória do que da ordem das posições, ao contrário das tarefas em que as posições são apontadas uma a uma. Della Sala e colaboradores (1999) descreveram essa separação entre os dois componentes com uma tarefa de amplitude de padrões.</p>
+    <p>Memória de curto prazo visual (capacidade de reter, por poucos segundos, a aparência de um estímulo). No modelo de memória de trabalho de Baddeley e Hitch, essa retenção é atribuída ao esboço visuoespacial (componente que mantém a informação visual e espacial enquanto ela é usada).</p>
+    <p>Della Sala e colaboradores (1999) reuniram evidências de que esse componente tem duas partes: uma visual, que guarda padrões, e uma espacial e sequencial, que guarda posições em ordem. No estudo, em pessoas saudáveis, o desempenho em padrões de matriz teve correlação baixa com uma tarefa de sequências de posições, bem menor que a correlação entre as duas formas do próprio teste. Três pacientes com lesão cerebral tiveram prejuízo em uma das tarefas e desempenho preservado na outra (padrão de dupla dissociação). Em um experimento, uma atividade visual durante a espera reduziu mais a amplitude de padrões, e uma atividade espacial reduziu mais a amplitude de sequências.</p>
+    <p>Como o padrão aparece inteiro, de uma só vez, e pode ser reproduzido em qualquer ordem, a tarefa depende pouco da parte espacial e sequencial.</p>
+
+    <h2>De onde vem o procedimento</h2>
+    <p>A aplicação segue o que o artigo descreve para o Visual Patterns Test, de Della Sala, Gray, Baddeley e Wilson (1997):</p>
+    <ul>
+      <li>Metade das casas da matriz é preenchida.</li>
+      <li>As matrizes vão de 2 por 2, com 2 casas preenchidas, a 5 por 6, com 15. Cada matriz tem duas casas a mais que a anterior.</li>
+      <li>Há três padrões em cada nível.</li>
+      <li>Cada padrão fica visível por 3 segundos, e a pessoa o reproduz em uma matriz vazia do mesmo formato.</li>
+      <li>A aplicação termina no nível em que nenhum padrão é reproduzido sem erro.</li>
+      <li>O resultado, chamado aqui de amplitude, é o número de casas preenchidas do padrão mais complexo reproduzido sem erro.</li>
+    </ul>
+    <p>A página mostra também a média dos três últimos padrões reproduzidos sem erro. Os autores usaram essa medida no experimento do artigo por ser mais sensível que a amplitude.</p>
+
+    <h2>O que difere do teste original</h2>
+    <ul>
+      <li>Os padrões não são os do teste. Foram sorteados por um programa, com filtros contra regularidades fáceis de nomear (linhas ou colunas inteiras, sequências longas, simetrias), e fixados em duas formas, A e B. No teste original, os padrões foram desenhados para dificultar a codificação verbal (descrever o padrão em palavras), e estudos-piloto buscaram igualar a memorabilidade das duas formas. Aqui nada disso foi verificado com dados.</li>
+      <li>O artigo não traz o desenho das matrizes intermediárias. Nesta versão, quando o número de casas não forma um retângulo, a linha ou a coluna nova começa pelas casas centrais.</li>
+      <li>A apresentação é em tela, e a resposta é por toque ou clique. No teste original são cartões e uma folha de resposta.</li>
+      <li>Há 1 segundo sem a matriz entre o padrão e a resposta, para reduzir a ajuda da persistência visual (imagem que continua disponível por um instante depois que o estímulo some).</li>
+      <li>O tamanho da matriz, a distância da tela e a iluminação variam de um aparelho para outro.</li>
+      <li>Não há normas. As normas do teste original não valem para esta versão.</li>
+    </ul>
 
     <h2>Como a tarefa é aplicada</h2>
     <ul>
-      <li>O nível corresponde à quantidade de casas preenchidas, de 2 a 15.</li>
-      <li>A grade cresce com o nível, de 2 por 2 até 5 por 6, com cerca de metade das casas preenchidas.</li>
-      <li>O padrão fica visível por 3 segundos. Depois de 1 segundo sem a grade, ela volta vazia para a resposta.</li>
-      <li>Cada nível tem duas tentativas com padrões diferentes, sorteados na hora.</li>
-      <li>Se a página sair da tela antes da resposta, a tentativa é refeita com outro padrão.</li>
-    </ul>
-
-    <h2>Como a tarefa é pontuada</h2>
-    <ul>
-      <li>A tentativa é correta quando todas as casas marcadas coincidem com o padrão.</li>
-      <li>O teste avança quando há pelo menos uma tentativa correta no nível. Termina quando as duas tentativas do nível têm erro, ou depois do nível 15.</li>
-      <li>Amplitude é o maior nível com pelo menos uma tentativa correta.</li>
-      <li>O resultado também traz o total de tentativas corretas, a soma de casas certas e o tempo médio de resposta.</li>
+      <li>Antes do teste há um treino com um padrão de 3 casas, que informa se a resposta está certa e pode ser repetido.</li>
+      <li>A primeira forma (A ou B) é sorteada. Na mesma visita, a aplicação seguinte usa a outra forma.</li>
+      <li>A resposta é livre: a página não informa quantas casas o padrão tem e aceita casas a menos ou a mais.</li>
+      <li>Se a página sair da tela antes da resposta, o padrão é apresentado de novo e a interrupção fica anotada no resultado.</li>
     </ul>
 
     <h2>Limites</h2>
     <ul>
       <li>Não é um teste psicológico. Não há normas, estudo de precisão nem evidências de validade para esta versão.</li>
-      <li>Os padrões são sorteados, então duas aplicações nunca têm os mesmos itens nem a mesma dificuldade.</li>
-      <li>Tamanho e brilho da tela, tipo de aparelho e ambiente alteram o desempenho.</li>
+      <li>Os padrões de cada forma são fixos. Quem repete a mesma forma já viu os padrões.</li>
       <li>A página não reproduz os estímulos de nenhum instrumento publicado.</li>
     </ul>
     <p class="aviso">O resultado não deve ser usado para decisão clínica. Queixas de memória pedem avaliação com um profissional de saúde.</p>
 
     <h2>Dados e privacidade</h2>
     <p>Por padrão, a página não envia dados. O resultado existe só no navegador e é apagado ao fechar ou recarregar a página. Ao final é possível imprimir o resultado, salvar em PDF ou baixar um arquivo CSV.</p>
-    <p>Quem organiza uma atividade pode ligar o site a uma planilha. Nesse caso, a tela anterior ao treino mostra uma opção de envio, que vem desmarcada. Com a opção marcada, a planilha recebe o código da turma, a idade, os anos de estudo, o registro de cada tentativa e o tamanho da tela. Não recebe nome, e-mail nem endereço de rede.</p>
+    <p>Quem organiza uma atividade pode ligar o site a uma planilha. Nesse caso, a tela anterior ao treino mostra uma opção de envio, que vem desmarcada. Com a opção marcada, a planilha recebe o código da turma, a idade, os anos de estudo, a forma aplicada, o registro de cada padrão, o tamanho da tela e um código aleatório que liga as aplicações feitas na mesma visita. Não recebe nome, e-mail nem endereço de rede.</p>
     <p>As fontes ficam no próprio site. Não há contador de visitas nem publicidade.</p>
 
     <h2>Referências</h2>
     <ul class="referencias">
       <li>Baddeley, A. D., &amp; Hitch, G. J. (1974). Working memory. In G. H. Bower (Ed.), <i>The psychology of learning and motivation</i> (Vol. 8, pp. 47-89). Academic Press.</li>
+      <li>Della Sala, S., Gray, C., Baddeley, A., &amp; Wilson, L. (1997). <i>The Visual Patterns Test: A new test of short-term visual recall</i>. Thames Valley Test Company.</li>
       <li>Della Sala, S., Gray, C., Baddeley, A., Allamano, N., &amp; Wilson, L. (1999). Pattern span: A tool for unwelding visuo-spatial memory. <i>Neuropsychologia, 37</i>(10), 1189-1199. <a href="https://doi.org/10.1016/S0028-3932(98)00159-6">https://doi.org/10.1016/S0028-3932(98)00159-6</a></li>
     </ul>
 

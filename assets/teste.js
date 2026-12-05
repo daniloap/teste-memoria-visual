@@ -1,65 +1,56 @@
 /*
  * Memória de padrões: tarefa de amplitude de padrões visuais.
  * Demonstração sem normas e sem valor diagnóstico.
+ *
+ * O procedimento segue o descrito por Della Sala et al. (1999): metade das
+ * casas preenchidas, três padrões por nível, 3 segundos de exposição, término
+ * quando nenhum padrão do nível é reproduzido. Os padrões são próprios desta
+ * versão (assets/formas.js).
+ *
  * A primeira parte do arquivo contém a lógica pura (testável com Node);
  * a segunda parte liga essa lógica à página.
  */
 (function () {
   'use strict';
 
+  var EM_NODE = typeof module !== 'undefined' && module.exports;
+  var GRADES = EM_NODE ? require('./grades.js') : window.MEMORIA_GRADES;
+  var FORMAS = EM_NODE ? require('./formas.js') : window.MEMORIA_FORMAS;
+
   // ------------------------------------------------------------------
   // Parâmetros da tarefa
   // ------------------------------------------------------------------
-  var VERSAO = '1.1.0';
-  var GRADES = [[2, 2], [2, 3], [3, 3], [3, 4], [4, 4], [4, 5], [5, 5], [5, 6]]; // [colunas, linhas]
-  var NIVEL_INICIAL = 2;        // casas preenchidas no primeiro nível
-  var NIVEL_FINAL = 15;         // casas preenchidas no último nível
-  var TENTATIVAS_POR_NIVEL = 2;
-  var TEMPO_PREPARO = 800;      // ms com a grade vazia antes do padrão
-  var TEMPO_EXPOSICAO = 3000;   // ms com o padrão visível
-  var TEMPO_INTERVALO = 1000;   // ms sem a grade antes da resposta
+  var VERSAO = '2.0.0';
+  var NIVEL_INICIAL = GRADES.NIVEL_INICIAL;   // 2 casas preenchidas
+  var NIVEL_FINAL = GRADES.NIVEL_FINAL;       // 15 casas preenchidas
+  var TENTATIVAS_POR_NIVEL = 3;
+  var NIVEL_DO_TREINO = 3;
+  var TEMPO_PREPARO = 800;        // ms com a grade vazia antes do padrão
+  var TEMPO_EXPOSICAO = 3000;     // ms com o padrão visível
+  var TEMPO_INTERVALO = 1000;     // ms sem a grade antes da resposta
   var TEMPO_LIMITE_ENVIO = 20000; // ms de espera pela resposta da planilha
+
+  var gradePara = GRADES.gradePara;
 
   // ------------------------------------------------------------------
   // Lógica pura
   // ------------------------------------------------------------------
 
-  // Menor grade com pelo menos o dobro de casas do nível (cerca de metade preenchida).
-  function gradePara(nivel) {
-    for (var i = 0; i < GRADES.length; i++) {
-      if (GRADES[i][0] * GRADES[i][1] >= 2 * nivel) {
-        return { colunas: GRADES[i][0], linhas: GRADES[i][1] };
-      }
-    }
-    var ultima = GRADES[GRADES.length - 1];
-    return { colunas: ultima[0], linhas: ultima[1] };
+  // '0110' -> [1, 2]: índices das casas preenchidas.
+  function casasDoPadrao(texto) {
+    var casas = [];
+    for (var i = 0; i < texto.length; i++) if (texto.charAt(i) === '1') casas.push(i);
+    return casas;
   }
-
-  function mesmoPadrao(a, b) {
-    if (!a || !b || a.length !== b.length) return false;
-    for (var i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
-    return true;
+  function padraoDaForma(forma, nivel, tentativa) {
+    return casasDoPadrao(FORMAS[forma][nivel][tentativa - 1]);
   }
-
-  // Sorteia `nivel` casas distintas entre `total`, em ordem crescente de índice.
-  function sortearPadrao(nivel, total, anterior, aleatorio) {
-    var rnd = aleatorio || Math.random;
-    var padrao;
-    var voltas = 0;
-    do {
-      var indices = [];
-      for (var i = 0; i < total; i++) indices.push(i);
-      for (var j = 0; j < nivel; j++) {
-        var k = j + Math.floor(rnd() * (total - j));
-        var tmp = indices[j]; indices[j] = indices[k]; indices[k] = tmp;
-      }
-      padrao = indices.slice(0, nivel).sort(function (x, y) { return x - y; });
-      voltas++;
-    } while (mesmoPadrao(padrao, anterior) && voltas < 20);
-    return padrao;
+  function padraoDeTreino(vez) {
+    return casasDoPadrao(FORMAS.treino[vez % FORMAS.treino.length]);
   }
+  function outraForma(forma) { return forma === 'A' ? 'B' : 'A'; }
 
-  // Compara resposta e padrão.
+  // Compara resposta e padrão. A resposta é livre: pode ter casas a menos ou a mais.
   function corrigir(alvo, resposta) {
     var acertos = [], enganos = [], omitidas = [];
     resposta.forEach(function (c) { (alvo.indexOf(c) >= 0 ? acertos : enganos).push(c); });
@@ -70,8 +61,8 @@
     };
   }
 
-  // Regra de progressão: duas tentativas por nível; avança com pelo menos uma
-  // correta; encerra com as duas incorretas ou ao fim do último nível.
+  // Regra de progressão: três padrões por nível; avança com pelo menos um
+  // reproduzido sem erro; encerra quando nenhum é reproduzido ou ao fim do último nível.
   function estadoInicial() {
     return { nivel: NIVEL_INICIAL, tentativa: 1, corretasNoNivel: 0, fim: false };
   }
@@ -87,21 +78,35 @@
   }
 
   // Indicadores finais a partir do registro das tentativas.
+  //   amplitude: número de casas do padrão mais complexo reproduzido sem erro
+  //     (pontuação convencional do procedimento);
+  //   mediaUltimosTres: média do número de casas dos três últimos padrões
+  //     reproduzidos sem erro (medida mais sensível, usada no artigo em
+  //     contexto experimental); null com menos de três padrões corretos.
   function resumir(tentativas) {
-    var amplitude = 0, corretas = 0, casasCertas = 0, casasAlvo = 0, tempo = 0;
+    var amplitude = 0, corretas = 0, casasCertas = 0, casasAlvo = 0, casasEngano = 0, tempo = 0;
+    var niveisCorretos = [], porNivel = [], doNivel = null;
     tentativas.forEach(function (t) {
-      if (t.correta) { corretas++; if (t.nivel > amplitude) amplitude = t.nivel; }
+      if (t.correta) { corretas++; niveisCorretos.push(t.nivel); if (t.nivel > amplitude) amplitude = t.nivel; }
       casasCertas += t.acertos.length;
       casasAlvo += t.alvo.length;
+      casasEngano += t.enganos.length;
       tempo += t.tempoMs;
+      if (!doNivel || doNivel.nivel !== t.nivel) { doNivel = { nivel: t.nivel, corretas: 0, tentativas: [] }; porNivel.push(doNivel); }
+      doNivel.tentativas.push(t);
+      if (t.correta) doNivel.corretas++;
     });
+    var ultimos = niveisCorretos.slice(-3);
     return {
       amplitude: amplitude,
+      mediaUltimosTres: ultimos.length === 3 ? (ultimos[0] + ultimos[1] + ultimos[2]) / 3 : null,
       corretas: corretas,
       total: tentativas.length,
       casasCertas: casasCertas,
       casasAlvo: casasAlvo,
-      tempoMedioMs: tentativas.length ? tempo / tentativas.length : 0
+      casasEngano: casasEngano,
+      tempoMedioMs: tentativas.length ? tempo / tentativas.length : 0,
+      porNivel: porNivel
     };
   }
 
@@ -127,55 +132,60 @@
   }
 
   function vazioSeNulo(v) { return v == null ? '' : v; }
+  function maisUm(lista) { return lista.map(function (c) { return c + 1; }).join(' '); }
 
+  // Uma linha por tentativa. As casas são numeradas a partir de 1, na ordem de leitura da grade.
   function paraCsv(tentativas, sessao) {
     var s = sessao || {};
-    var linhas = ['id;codigo;idade;anos_estudo;ordem;nivel;tentativa;colunas;linhas;padrao;resposta;casas_certas;correta;tempo_resposta_ms'];
+    var linhas = ['id;forma;codigo;idade;anos_estudo;ordem;nivel;tentativa;padrao;resposta;casas_certas;casas_por_engano;casas_omitidas;correta;casa_px;exposicao_ms;tempo_resposta_ms'];
     tentativas.forEach(function (t, i) {
-      var mais1 = function (c) { return c + 1; };
       linhas.push([
-        s.id || '', s.codigo || '', vazioSeNulo(s.idade), vazioSeNulo(s.anosEstudo),
-        i + 1, t.nivel, t.tentativa, t.colunas, t.linhas,
-        t.alvo.map(mais1).join(' '), t.resposta.map(mais1).join(' '),
-        t.acertos.length, t.correta ? 1 : 0, Math.round(t.tempoMs)
+        s.id || '', s.forma || '', s.codigo || '', vazioSeNulo(s.idade), vazioSeNulo(s.anosEstudo),
+        i + 1, t.nivel, t.tentativa, maisUm(t.alvo), maisUm(t.resposta),
+        t.acertos.length, t.enganos.length, t.omitidas.length, t.correta ? 1 : 0,
+        t.casaPx, Math.round(t.exposicaoMs), Math.round(t.tempoMs)
       ].join(';'));
     });
     return linhas.join('\r\n') + '\r\n';
   }
 
   // Conteúdo enviado à planilha. Os índices das casas seguem base zero;
-  // o script da planilha confere tudo e recalcula os indicadores.
+  // o script da planilha confere a sequência e recalcula os indicadores.
   function montarEnvio(sessao, tentativas) {
     return {
       id: sessao.id,
       versao: VERSAO,
+      forma: sessao.forma,
+      visita: sessao.visita,
       iniciado_em: sessao.iniciadoEm,
       codigo: sessao.codigo || '',
       idade: sessao.idade == null ? null : sessao.idade,
       anos_estudo: sessao.anosEstudo == null ? null : sessao.anosEstudo,
-      ordem_no_aparelho: sessao.ordem,
+      ordem_na_visita: sessao.ordem,
       interrupcoes: sessao.interrupcoes,
       tela_largura: sessao.telaLargura,
       tela_altura: sessao.telaAltura,
-      toque: !!sessao.toque,
+      modo_resposta: sessao.modoResposta || '',
       tentativas: tentativas.map(function (t) {
         return {
-          nivel: t.nivel, tentativa: t.tentativa, colunas: t.colunas, linhas: t.linhas,
-          padrao: t.alvo, resposta: t.resposta, tempo_ms: Math.round(t.tempoMs)
+          nivel: t.nivel, tentativa: t.tentativa,
+          padrao: t.alvo, resposta: t.resposta, casa_px: t.casaPx,
+          exposicao_ms: Math.round(t.exposicaoMs), tempo_ms: Math.round(t.tempoMs)
         };
       })
     };
   }
 
   var logica = {
-    VERSAO: VERSAO, GRADES: GRADES, NIVEL_INICIAL: NIVEL_INICIAL, NIVEL_FINAL: NIVEL_FINAL,
-    TENTATIVAS_POR_NIVEL: TENTATIVAS_POR_NIVEL,
-    gradePara: gradePara, sortearPadrao: sortearPadrao, corrigir: corrigir,
+    VERSAO: VERSAO, NIVEL_INICIAL: NIVEL_INICIAL, NIVEL_FINAL: NIVEL_FINAL,
+    TENTATIVAS_POR_NIVEL: TENTATIVAS_POR_NIVEL, NIVEL_DO_TREINO: NIVEL_DO_TREINO,
+    gradePara: gradePara, casasDoPadrao: casasDoPadrao, padraoDaForma: padraoDaForma,
+    padraoDeTreino: padraoDeTreino, outraForma: outraForma, corrigir: corrigir,
     estadoInicial: estadoInicial, proximoEstado: proximoEstado,
     resumir: resumir, validarIdentificacao: validarIdentificacao,
     paraCsv: paraCsv, montarEnvio: montarEnvio
   };
-  if (typeof module !== 'undefined' && module.exports) module.exports = logica;
+  if (EM_NODE) module.exports = logica;
   if (typeof window !== 'undefined') window.MemoriaDePadroes = logica;
   if (typeof document === 'undefined') return;
 
@@ -207,22 +217,46 @@
     var btnPausaSecundario = document.getElementById('pausa-secundario');
     var elEnvio = document.getElementById('envio-situacao');
     var btnReenviar = document.getElementById('btn-reenviar');
+    var btnOutraForma = document.getElementById('btn-outra-forma');
+
+    function novoId() {
+      if (window.crypto && typeof window.crypto.randomUUID === 'function') return window.crypto.randomUUID();
+      var s = '';
+      for (var i = 0; i < 32; i++) s += Math.floor(Math.random() * 16).toString(16);
+      return s;
+    }
+
+    // A primeira forma é sorteada, ou fixada pelo endereço (teste.html?forma=A).
+    // A aplicação seguinte, na mesma visita, usa a outra forma.
+    var formaPedida = '';
+    try { formaPedida = (new URLSearchParams(window.location.search).get('forma') || '').toUpperCase(); } catch (e) { formaPedida = ''; }
+    var primeiraForma = (formaPedida === 'A' || formaPedida === 'B') ? formaPedida : (Math.random() < 0.5 ? 'A' : 'B');
+    var idDaVisita = novoId();  // liga as aplicações feitas sem recarregar a página; não identifica a pessoa
 
     var participante = { codigo: '', idade: null, anosEstudo: null, enviar: false };
-    var ordemNoAparelho = 0;  // quantas vezes o teste foi iniciado nesta página
+    var ordemNaVisita = 0;    // quantas vezes o teste foi iniciado nesta visita
+    var vezesDeTreino = 0;
     var sessao = null;        // dados da aplicação em andamento
     var estado = null;        // progressão do teste
     var tentativas = [];      // registro das tentativas pontuadas
     var atual = null;         // tentativa em andamento
     var temporizadores = [];
-    var ultimoPadrao = null;
+    var quadroPendente = null;
 
     function mostrar(nome) {
       Object.keys(telas).forEach(function (k) { telas[k].hidden = (k !== nome); });
       window.scrollTo(0, 0);
     }
     function agendar(fn, ms) { temporizadores.push(setTimeout(fn, ms)); }
-    function cancelarTemporizadores() { temporizadores.forEach(clearTimeout); temporizadores = []; }
+    function noProximoQuadro(fn) {
+      if (typeof window.requestAnimationFrame !== 'function') { fn(); return; }
+      quadroPendente = window.requestAnimationFrame(function () { quadroPendente = null; fn(); });
+    }
+    function cancelarTemporizadores() {
+      temporizadores.forEach(clearTimeout);
+      temporizadores = [];
+      if (quadroPendente !== null) { window.cancelAnimationFrame(quadroPendente); quadroPendente = null; }
+    }
     function orientar(titulo, detalhe) {
       elOrientacao.innerHTML = '';
       var forte = document.createElement('strong');
@@ -231,28 +265,26 @@
       if (detalhe) elOrientacao.appendChild(document.createTextNode(detalhe));
     }
     function casas(n) { return n + (n === 1 ? ' casa' : ' casas'); }
-    function novoId() {
-      if (window.crypto && typeof window.crypto.randomUUID === 'function') return window.crypto.randomUUID();
-      var s = '';
-      for (var i = 0; i < 32; i++) s += Math.floor(Math.random() * 16).toString(16);
-      return s;
-    }
 
-    function montarGrade(el, colunas, linhas, interativa) {
+    // Desenha a grade do nível. Cada casa vai para a sua linha e coluna,
+    // o que permite as grades com linha ou coluna incompleta.
+    function montarGrade(el, grade, interativa) {
       el.innerHTML = '';
-      el.style.setProperty('--colunas', colunas);
-      for (var i = 0; i < colunas * linhas; i++) {
+      el.style.setProperty('--colunas', grade.colunas);
+      grade.casas.forEach(function (lc, i) {
         var c = document.createElement(interativa ? 'button' : 'div');
         c.className = 'casa';
+        c.style.gridRow = String(lc[0] + 1);
+        c.style.gridColumn = String(lc[1] + 1);
         if (interativa) {
           c.type = 'button';
           c.disabled = true;
           c.setAttribute('aria-pressed', 'false');
-          c.setAttribute('aria-label', 'Linha ' + (Math.floor(i / colunas) + 1) + ', coluna ' + (i % colunas + 1));
+          c.setAttribute('aria-label', 'Linha ' + (lc[0] + 1) + ', coluna ' + (lc[1] + 1));
           c.dataset.indice = i;
         }
         el.appendChild(c);
-      }
+      });
     }
 
     function pausa(opcoes) {
@@ -260,7 +292,7 @@
       elPausaTexto.textContent = opcoes.texto || '';
       elPausaGrade.hidden = !opcoes.padrao;
       if (opcoes.padrao) {
-        montarGrade(elPausaGrade, opcoes.padrao.colunas, opcoes.padrao.linhas, false);
+        montarGrade(elPausaGrade, opcoes.padrao.grade, false);
         opcoes.padrao.alvo.forEach(function (i) { elPausaGrade.children[i].classList.add('cheia'); });
       }
       btnPausaPrincipal.textContent = opcoes.principal.rotulo;
@@ -297,7 +329,6 @@
       };
       iniciarTentativa(true);
     });
-
     document.getElementById('form-identificacao').addEventListener('input', function () {
       document.getElementById('erro-identificacao').hidden = true;
     });
@@ -305,16 +336,15 @@
     // ---------------- Uma tentativa: preparo, exposição, intervalo e resposta ----------------
     function iniciarTentativa(treino) {
       cancelarTemporizadores();
-      var nivel = treino ? NIVEL_INICIAL : estado.nivel;
-      var g = gradePara(nivel);
-      var alvo = sortearPadrao(nivel, g.colunas * g.linhas, ultimoPadrao);
-      ultimoPadrao = alvo;
-      atual = { treino: treino, nivel: nivel, colunas: g.colunas, linhas: g.linhas, alvo: alvo, fase: 'preparo', inicio: 0 };
+      var nivel = treino ? NIVEL_DO_TREINO : estado.nivel;
+      var grade = gradePara(nivel);
+      var alvo = treino ? padraoDeTreino(vezesDeTreino++) : padraoDaForma(sessao.forma, nivel, estado.tentativa);
+      atual = { treino: treino, nivel: nivel, grade: grade, alvo: alvo, fase: 'preparo', inicio: 0, exposicaoMs: 0, casaPx: 0 };
 
-      elSituacao.textContent = treino
-        ? 'Treino'
-        : 'Nível ' + nivel + ', tentativa ' + estado.tentativa + ' de ' + TENTATIVAS_POR_NIVEL;
-      montarGrade(elGrade, g.colunas, g.linhas, true);
+      // O número de casas do padrão não é informado: no procedimento original
+      // a pessoa recebe só a grade vazia para marcar.
+      elSituacao.textContent = treino ? 'Treino' : 'Padrão ' + (tentativas.length + 1);
+      montarGrade(elGrade, grade, true);
       elGrade.classList.remove('oculta');
       btnConfirmar.disabled = true;
       orientar('Prepare-se');
@@ -323,20 +353,26 @@
       agendar(function () {
         atual.fase = 'exposicao';
         alvo.forEach(function (i) { elGrade.children[i].classList.add('cheia'); });
+        atual.casaPx = Math.round(elGrade.children[0].getBoundingClientRect().width);   // lado da casa, em px de CSS
         orientar('Observe o padrão');
-        agendar(function () {
-          atual.fase = 'intervalo';
-          alvo.forEach(function (i) { elGrade.children[i].classList.remove('cheia'); });
-          elGrade.classList.add('oculta');
-          orientar('Aguarde');
+        // A contagem dos 3 segundos começa no quadro em que o padrão é desenhado.
+        noProximoQuadro(function () {
+          var mostradoEm = performance.now();
           agendar(function () {
-            atual.fase = 'resposta';
-            elGrade.classList.remove('oculta');
-            Array.prototype.forEach.call(elGrade.children, function (c) { c.disabled = false; });
-            atualizarContagem();
-            atual.inicio = performance.now();
-          }, TEMPO_INTERVALO);
-        }, TEMPO_EXPOSICAO);
+            atual.exposicaoMs = performance.now() - mostradoEm;
+            atual.fase = 'intervalo';
+            alvo.forEach(function (i) { elGrade.children[i].classList.remove('cheia'); });
+            elGrade.classList.add('oculta');
+            orientar('Aguarde');
+            agendar(function () {
+              atual.fase = 'resposta';
+              elGrade.classList.remove('oculta');
+              Array.prototype.forEach.call(elGrade.children, function (c) { c.disabled = false; });
+              atualizarResposta();
+              atual.inicio = performance.now();
+            }, TEMPO_INTERVALO);
+          }, TEMPO_EXPOSICAO);
+        });
       }, TEMPO_PREPARO);
     }
 
@@ -347,45 +383,41 @@
       });
       return lista;
     }
-    function atualizarContagem() {
-      var n = marcadas().length;
-      orientar(
-        'Toque nas ' + casas(atual.nivel) + ' que estavam preenchidas',
-        n + ' de ' + atual.nivel + ' marcadas'
-      );
-      btnConfirmar.disabled = (n !== atual.nivel);
+    function atualizarResposta() {
+      orientar('Marque as casas que estavam preenchidas', 'Para desmarcar, marque a casa de novo.');
+      btnConfirmar.disabled = (marcadas().length === 0);
     }
 
+    var ponteiro = '';
+    elGrade.addEventListener('pointerdown', function (ev) { ponteiro = ev.pointerType || ''; });
     elGrade.addEventListener('click', function (ev) {
       var c = ev.target.closest('.casa');
       if (!c || !atual || atual.fase !== 'resposta') return;
-      var marcada = c.getAttribute('aria-pressed') === 'true';
-      if (!marcada && marcadas().length >= atual.nivel) {
-        orientar(
-          'Você já marcou ' + casas(atual.nivel),
-          'Toque em uma casa marcada para desmarcar e trocar.'
-        );
-        return;
+      if (!atual.treino && sessao) {
+        var modo = { touch: 'toque', mouse: 'mouse', pen: 'caneta' }[ponteiro] || 'teclado';
+        sessao.modos[modo] = (sessao.modos[modo] || 0) + 1;
       }
-      c.setAttribute('aria-pressed', marcada ? 'false' : 'true');
-      atualizarContagem();
+      ponteiro = '';
+      c.setAttribute('aria-pressed', c.getAttribute('aria-pressed') === 'true' ? 'false' : 'true');
+      atualizarResposta();
     });
 
     btnConfirmar.addEventListener('click', function () {
       if (!atual || atual.fase !== 'resposta') return;
       var tempoMs = performance.now() - atual.inicio;
       var resposta = marcadas();
+      if (!resposta.length) return;
       var correcao = corrigir(atual.alvo, resposta);
       atual.fase = 'fim';
 
       if (atual.treino) {
-        var n = correcao.acertos.length;
         pausa({
           titulo: correcao.correta ? 'Treino correto' : 'Treino com erro',
           texto: correcao.correta
-            ? 'Você marcou as ' + casas(atual.nivel) + ' do padrão. No teste, os padrões ficam maiores a cada nível e a página não informa se a resposta está certa.'
-            : 'Você acertou ' + n + ' de ' + casas(atual.nivel) + '. O padrão era este:',
-          padrao: correcao.correta ? null : { colunas: atual.colunas, linhas: atual.linhas, alvo: atual.alvo },
+            ? 'Você reproduziu o padrão. No teste, os padrões crescem a cada nível e a página não informa se a resposta está certa.'
+            : 'Você marcou ' + correcao.acertos.length + ' de ' + casas(atual.nivel) + ' do padrão' +
+              (correcao.enganos.length ? ' e ' + casas(correcao.enganos.length) + ' fora dele' : '') + '. O padrão era este:',
+          padrao: correcao.correta ? null : { grade: atual.grade, alvo: atual.alvo },
           principal: { rotulo: 'Começar o teste', acao: comecarTeste },
           secundario: { rotulo: 'Repetir o treino', acao: function () { iniciarTentativa(true); } }
         });
@@ -393,22 +425,21 @@
       }
 
       tentativas.push({
-        nivel: atual.nivel, tentativa: estado.tentativa,
-        colunas: atual.colunas, linhas: atual.linhas,
+        nivel: atual.nivel, tentativa: estado.tentativa, grade: atual.grade,
         alvo: atual.alvo, resposta: resposta,
         acertos: correcao.acertos, enganos: correcao.enganos, omitidas: correcao.omitidas,
-        correta: correcao.correta, tempoMs: tempoMs
+        correta: correcao.correta, tempoMs: tempoMs, exposicaoMs: atual.exposicaoMs, casaPx: atual.casaPx
       });
       estado = proximoEstado(estado, correcao.correta);
       if (estado.fim) { mostrarResultado(); return; }
       pausa({
         titulo: 'Resposta registrada',
-        texto: 'A seguir: nível ' + estado.nivel + ', tentativa ' + estado.tentativa + ' de ' + TENTATIVAS_POR_NIVEL + '.',
+        texto: 'A seguir: padrão ' + (tentativas.length + 1) + '.',
         principal: { rotulo: 'Mostrar o próximo padrão', acao: function () { iniciarTentativa(false); } }
       });
     });
 
-    // Se a página sair da tela antes da resposta, a tentativa é refeita com outro padrão.
+    // Se a página sair da tela antes da resposta, a tentativa é reapresentada.
     document.addEventListener('visibilitychange', function () {
       if (!document.hidden || !atual) return;
       if (atual.fase !== 'preparo' && atual.fase !== 'exposicao' && atual.fase !== 'intervalo') return;
@@ -418,22 +449,25 @@
       if (!treino && sessao) sessao.interrupcoes++;
       pausa({
         titulo: 'Tentativa interrompida',
-        texto: 'A página saiu da tela antes da resposta. A tentativa será refeita com outro padrão.',
-        principal: { rotulo: 'Refazer a tentativa', acao: function () { iniciarTentativa(treino); } }
+        texto: 'A página saiu da tela antes da resposta. O padrão será apresentado de novo, e a interrupção fica anotada no resultado.',
+        principal: { rotulo: 'Reapresentar o padrão', acao: function () { iniciarTentativa(treino); } }
       });
     });
 
     function comecarTeste() {
-      ordemNoAparelho++;
+      ordemNaVisita++;
       sessao = {
         id: novoId(),
+        visita: idDaVisita,
+        forma: ordemNaVisita % 2 === 1 ? primeiraForma : outraForma(primeiraForma),
         iniciadoEm: new Date().toISOString(),
         codigo: participante.codigo, idade: participante.idade, anosEstudo: participante.anosEstudo,
-        ordem: ordemNoAparelho,
+        ordem: ordemNaVisita,
         interrupcoes: 0,
         telaLargura: window.screen ? window.screen.width : 0,
         telaAltura: window.screen ? window.screen.height : 0,
-        toque: !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches)
+        modos: {},          // quantas marcações por toque, mouse, caneta ou teclado
+        modoResposta: ''
       };
       estado = estadoInicial();
       tentativas = [];
@@ -444,70 +478,92 @@
     function numero(v, casasDecimais) {
       return v.toLocaleString('pt-BR', { minimumFractionDigits: casasDecimais, maximumFractionDigits: casasDecimais });
     }
-    function miniGrade(colunas, linhas, classePorIndice, descricao) {
+    function texto(id, valor) { document.getElementById(id).textContent = valor; }
+
+    // Miniatura da tentativa: padrão e resposta na mesma grade.
+    function miniatura(t) {
+      var classe = {};
+      t.acertos.forEach(function (i) { classe[i] = 'a'; });
+      t.omitidas.forEach(function (i) { classe[i] = 'o'; });
+      t.enganos.forEach(function (i) { classe[i] = 'e'; });
       var el = document.createElement('span');
       el.className = 'mini';
-      el.style.setProperty('--colunas', colunas);
+      el.style.setProperty('--colunas', t.grade.colunas);
       el.setAttribute('role', 'img');
-      el.setAttribute('aria-label', descricao);
-      for (var i = 0; i < colunas * linhas; i++) {
+      el.setAttribute('aria-label', t.correta
+        ? 'Padrão de ' + casas(t.nivel) + ' reproduzido sem erro'
+        : 'Padrão de ' + casas(t.nivel) + ': ' + t.acertos.length + ' marcadas, ' + t.omitidas.length + ' omitidas, ' + t.enganos.length + ' marcadas fora do padrão');
+      t.grade.casas.forEach(function (lc, i) {
         var c = document.createElement('i');
-        if (classePorIndice[i]) c.className = classePorIndice[i];
+        if (classe[i]) c.className = classe[i];
+        c.style.gridRow = String(lc[0] + 1);
+        c.style.gridColumn = String(lc[1] + 1);
         el.appendChild(c);
-      }
+      });
       return el;
     }
-    function texto(id, valor) { document.getElementById(id).textContent = valor; }
 
     function mostrarResultado() {
       var r = resumir(tentativas);
-      texto('res-amplitude', r.amplitude ? casas(r.amplitude) : 'menor que ' + NIVEL_INICIAL);
+      var usados = Object.keys(sessao.modos);
+      sessao.modoResposta = usados.length === 1 ? usados[0] : (usados.length ? 'misto' : '');
+      texto('res-amplitude', r.amplitude ? casas(r.amplitude) : 'nenhum padrão reproduzido');
+      texto('res-media3', r.mediaUltimosTres === null ? 'não calculada' : numero(r.mediaUltimosTres, 1));
       texto('res-corretas', r.corretas + ' de ' + r.total);
-      texto('res-casas', r.casasCertas + ' de ' + r.casasAlvo + ' (' + numero(100 * r.casasCertas / r.casasAlvo, 0) + '%)');
+      texto('res-casas', r.casasCertas + ' de ' + r.casasAlvo);
+      texto('res-enganos', String(r.casasEngano));
       texto('res-tempo', numero(r.tempoMedioMs / 1000, 1) + ' s');
+      texto('res-versao', VERSAO);
 
-      texto('res-data', new Date(sessao.iniciadoEm).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }));
-      texto('res-codigo', sessao.codigo || 'não informado');
-      texto('res-idade', sessao.idade == null ? 'não informada' : sessao.idade + ' anos');
-      texto('res-estudo', sessao.anosEstudo == null ? 'não informados' : String(sessao.anosEstudo));
-      texto('res-aparelho', sessao.telaLargura + ' por ' + sessao.telaAltura + (sessao.toque ? ', tela de toque' : ', sem tela de toque'));
-      texto('res-aplicacao', sessao.ordem + 'ª neste aparelho' + (sessao.interrupcoes ? ', ' + sessao.interrupcoes + ' tentativa(s) refeita(s) por interrupção' : ''));
+      // Ficha: só os campos informados.
+      var ficha = [
+        ['Data', new Date(sessao.iniciadoEm).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })],
+        ['Forma', sessao.forma]
+      ];
+      if (sessao.codigo) ficha.push(['Código', sessao.codigo]);
+      if (sessao.idade !== null) ficha.push(['Idade', sessao.idade + ' anos']);
+      if (sessao.anosEstudo !== null) ficha.push(['Anos de estudo', String(sessao.anosEstudo)]);
+      ficha.push(['Aplicação', sessao.ordem + 'ª nesta visita' + (sessao.interrupcoes ? ', ' + sessao.interrupcoes + ' padrão(ões) reapresentado(s)' : '')]);
+      ficha.push(['Tela e resposta', sessao.telaLargura + ' por ' + sessao.telaAltura + (sessao.modoResposta ? ', resposta por ' + sessao.modoResposta : '')]);
+      var elFicha = document.getElementById('ficha');
+      elFicha.innerHTML = '';
+      ficha.forEach(function (par) {
+        var bloco = document.createElement('div');
+        var dt = document.createElement('dt'); dt.textContent = par[0];
+        var dd = document.createElement('dd'); dd.textContent = par[1];
+        bloco.appendChild(dt); bloco.appendChild(dd);
+        elFicha.appendChild(bloco);
+      });
 
+      // Registro: uma linha por nível, três padrões lado a lado.
       var corpo = document.getElementById('registro-corpo');
       corpo.innerHTML = '';
-      tentativas.forEach(function (t) {
+      r.porNivel.forEach(function (n) {
         var tr = document.createElement('tr');
         var th = document.createElement('th');
         th.scope = 'row';
-        th.textContent = t.nivel + '.' + t.tentativa;
+        th.textContent = String(n.nivel);
         tr.appendChild(th);
-
-        var classesAlvo = {}, classesResp = {};
-        t.alvo.forEach(function (i) { classesAlvo[i] = 'a'; });
-        t.acertos.forEach(function (i) { classesResp[i] = 'a'; });
-        t.enganos.forEach(function (i) { classesResp[i] = 'e'; });
-        t.omitidas.forEach(function (i) { classesResp[i] = 'o'; });
-
-        var tdAlvo = document.createElement('td');
-        tdAlvo.appendChild(miniGrade(t.colunas, t.linhas, classesAlvo,
-          'Padrão com ' + casas(t.nivel) + ' em grade de ' + t.colunas + ' por ' + t.linhas));
-        tr.appendChild(tdAlvo);
-
-        var tdResp = document.createElement('td');
-        tdResp.appendChild(miniGrade(t.colunas, t.linhas, classesResp,
-          'Resposta com ' + t.acertos.length + ' certas, ' + t.enganos.length + ' por engano e ' + t.omitidas.length + ' omitidas'));
-        tr.appendChild(tdResp);
-
-        var tdCertas = document.createElement('td');
-        tdCertas.textContent = t.acertos.length + ' de ' + t.nivel;
-        tr.appendChild(tdCertas);
-
-        var tdTempo = document.createElement('td');
-        tdTempo.textContent = numero(t.tempoMs / 1000, 1) + ' s';
-        tr.appendChild(tdTempo);
+        n.tentativas.forEach(function (t) {
+          var td = document.createElement('td');
+          td.appendChild(miniatura(t));
+          var legenda = document.createElement('span');
+          legenda.className = 'mini-legenda' + (t.correta ? '' : ' mini-legenda--erro');
+          legenda.textContent = (t.correta ? 'certo' : 'erro');
+          var tempo = document.createElement('span');
+          tempo.className = 'mini-tempo';
+          tempo.textContent = numero(t.tempoMs / 1000, 1) + ' s';
+          td.appendChild(legenda);
+          td.appendChild(tempo);
+          tr.appendChild(td);
+        });
+        var tdTotal = document.createElement('td');
+        tdTotal.textContent = n.corretas + ' de ' + n.tentativas.length;
+        tr.appendChild(tdTotal);
         corpo.appendChild(tr);
       });
 
+      btnOutraForma.textContent = 'Fazer a forma ' + outraForma(sessao.forma);
       mostrar('resultado');
       document.getElementById('resultado-titulo').focus();
       enviarResultado();
@@ -552,14 +608,14 @@
     }
 
     btnReenviar.addEventListener('click', enviarResultado);
-    document.getElementById('btn-refazer').addEventListener('click', comecarTeste);
+    btnOutraForma.addEventListener('click', comecarTeste);
     document.getElementById('btn-imprimir').addEventListener('click', function () { window.print(); });
     document.getElementById('btn-csv').addEventListener('click', function () {
       var blob = new Blob(['﻿' + paraCsv(tentativas, sessao)], { type: 'text/csv;charset=utf-8' });
       var url = URL.createObjectURL(blob);
       var a = document.createElement('a');
       a.href = url;
-      a.download = 'memoria-de-padroes.csv';
+      a.download = 'memoria-de-padroes-forma-' + sessao.forma.toLowerCase() + '.csv';
       document.body.appendChild(a);
       a.click();
       a.remove();

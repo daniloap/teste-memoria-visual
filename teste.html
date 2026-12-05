@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Teste | Memória de padrões</title>
-  <meta name="description" content="Tarefa de amplitude de padrões visuais em grade. Demonstração sem normas e sem valor diagnóstico.">
+  <meta name="description" content="Tarefa de amplitude de padrões visuais em matriz. Demonstração sem normas e sem valor diagnóstico.">
   <meta name="theme-color" content="#F1F4F0">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23F1F4F0'/%3E%3Crect x='4' y='4' width='11' height='11' rx='2' fill='%232440C9'/%3E%3Crect x='17' y='4' width='11' height='11' rx='2' fill='%23fff' stroke='%2317212B' stroke-width='2'/%3E%3Crect x='4' y='17' width='11' height='11' rx='2' fill='%23fff' stroke='%2317212B' stroke-width='2'/%3E%3Crect x='17' y='17' width='11' height='11' rx='2' fill='%232440C9'/%3E%3C/svg%3E">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23fff'/%3E%3Crect x='3' y='3' width='13' height='13' fill='%2317212B'/%3E%3Crect x='16' y='16' width='13' height='13' fill='%2317212B'/%3E%3Cpath d='M3 3h26v26H3zM16 3v26M3 16h26' fill='none' stroke='%2317212B' stroke-width='2'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="assets/estilo.css">
 </head>
 <body>
@@ -26,11 +26,11 @@
 
     <section class="tela" id="tela-instrucoes">
       <h1>Teste de memória de padrões</h1>
-      <p class="introducao">Você verá uma grade com algumas casas preenchidas. Memorize quais são. Quando a grade voltar vazia, toque nas mesmas casas.</p>
+      <p class="introducao">Você verá uma matriz com algumas casas preenchidas. Memorize o padrão. Quando a matriz voltar vazia, marque as mesmas casas.</p>
       <ol class="passos">
         <li>O padrão fica visível por 3 segundos e some por 1 segundo.</li>
-        <li>Marque a quantidade de casas pedida e toque em Confirmar resposta. Para trocar, toque de novo em uma casa marcada.</li>
-        <li>Cada nível tem duas tentativas. O teste termina quando as duas têm erro.</li>
+        <li>Marque, com toque ou clique, as casas que estavam preenchidas e confirme a resposta. Para desmarcar, marque a casa de novo.</li>
+        <li>Os padrões crescem aos poucos, três de cada tamanho. O teste termina quando nenhum dos três padrões de um tamanho é reproduzido sem erro.</li>
       </ol>
       <p class="texto">Faça em um lugar sem interrupções e mantenha a tela acesa. Antes do teste há um treino, que não conta no resultado.</p>
       <div class="acoes">
@@ -65,7 +65,7 @@
             <input id="campo-enviar" type="checkbox">
             <span>Enviar meu resultado, sem identificação, para a planilha de quem organiza esta atividade.</span>
           </label>
-          <p class="dica">São enviados os campos acima, o registro de cada tentativa e o tamanho da tela. A planilha não recebe nome, e-mail nem endereço de rede. Sem esta marcação, nada sai do aparelho.</p>
+          <p class="dica">São enviados os campos acima, a forma aplicada, o registro de cada padrão, o tamanho da tela e um código aleatório que liga as aplicações feitas nesta visita. A planilha não recebe nome, e-mail nem endereço de rede. Sem esta marcação, nada sai do aparelho.</p>
         </div>
 
         <p class="erro" id="erro-identificacao" role="alert" hidden></p>
@@ -78,7 +78,7 @@
     <section class="tela" id="tela-tentativa" hidden>
       <p class="situacao" id="situacao"></p>
       <div class="palco">
-        <div class="grade" id="grade" role="group" aria-label="Grade do teste"></div>
+        <div class="grade" id="grade" role="group" aria-label="Matriz do teste"></div>
       </div>
       <p class="orientacao" id="orientacao" aria-live="polite"></p>
       <div class="acoes acoes--centro">
@@ -102,45 +102,42 @@
       <p class="so-impressao origem">Memória de padrões: relatório individual. Demonstração sem normas e sem valor diagnóstico.</p>
       <h1 id="resultado-titulo" tabindex="-1">Resultado</h1>
 
-      <dl class="ficha">
-        <div><dt>Data</dt><dd id="res-data"></dd></div>
-        <div><dt>Código</dt><dd id="res-codigo"></dd></div>
-        <div><dt>Idade</dt><dd id="res-idade"></dd></div>
-        <div><dt>Anos de estudo</dt><dd id="res-estudo"></dd></div>
-        <div><dt>Tela</dt><dd id="res-aparelho"></dd></div>
-        <div><dt>Aplicação</dt><dd id="res-aplicacao"></dd></div>
-      </dl>
+      <dl class="ficha" id="ficha"></dl>
 
       <dl class="resumo">
-        <dt>Amplitude <span>Maior nível com pelo menos uma tentativa correta</span></dt>
+        <dt>Amplitude <span>Casas do padrão mais complexo reproduzido sem erro</span></dt>
         <dd id="res-amplitude"></dd>
-        <dt>Tentativas corretas <span>Todas as casas do padrão, sem engano</span></dt>
+        <dt>Média dos três últimos acertos <span>Casas dos três últimos padrões sem erro</span></dt>
+        <dd id="res-media3"></dd>
+        <dt>Padrões sem erro <span>Todas as casas do padrão e nenhuma fora dele</span></dt>
         <dd id="res-corretas"></dd>
-        <dt>Casas certas <span>Soma de todas as tentativas</span></dt>
+        <dt>Casas do padrão marcadas <span>Soma de todos os padrões</span></dt>
         <dd id="res-casas"></dd>
-        <dt>Tempo médio de resposta <span>Da grade vazia até a confirmação</span></dt>
+        <dt>Casas marcadas fora do padrão <span>Soma de todos os padrões</span></dt>
+        <dd id="res-enganos"></dd>
+        <dt>Tempo médio de resposta <span>Da matriz vazia até a confirmação</span></dt>
         <dd id="res-tempo"></dd>
       </dl>
 
       <div class="rolagem">
         <table class="registro">
-          <caption>Registro das tentativas</caption>
+          <caption>Registro por nível</caption>
           <thead>
             <tr>
-              <th scope="col">Nível e tentativa</th>
-              <th scope="col">Padrão</th>
-              <th scope="col">Resposta</th>
-              <th scope="col">Casas certas</th>
-              <th scope="col">Tempo</th>
+              <th scope="col">Casas no padrão</th>
+              <th scope="col">1º padrão</th>
+              <th scope="col">2º padrão</th>
+              <th scope="col">3º padrão</th>
+              <th scope="col">Sem erro</th>
             </tr>
           </thead>
           <tbody id="registro-corpo"></tbody>
         </table>
       </div>
-      <ul class="legenda" aria-label="Legenda da coluna Resposta">
-        <li><span class="mini"><i class="a"></i></span> casa certa</li>
-        <li><span class="mini"><i class="e"></i></span> marcada por engano</li>
-        <li><span class="mini"><i class="o"></i></span> casa omitida</li>
+      <ul class="legenda" aria-label="Legenda das miniaturas">
+        <li><span class="mini"><i class="a"></i></span> casa do padrão, marcada</li>
+        <li><span class="mini"><i class="o"></i></span> casa do padrão, não marcada</li>
+        <li><span class="mini"><i class="e"></i></span> casa marcada fora do padrão</li>
       </ul>
 
       <div class="envio nao-imprimir">
@@ -151,10 +148,10 @@
       <div class="acoes">
         <button class="botao" type="button" id="btn-imprimir">Imprimir ou salvar em PDF</button>
         <button class="botao botao--secundario" type="button" id="btn-csv">Baixar resultados em CSV</button>
-        <button class="botao botao--secundario" type="button" id="btn-refazer">Refazer o teste</button>
+        <button class="botao botao--secundario" type="button" id="btn-outra-forma">Fazer a outra forma</button>
       </div>
-      <p class="aviso">Este resultado não tem normas de comparação e não serve para diagnóstico. Os padrões são sorteados a cada tentativa, e o desempenho varia com o aparelho e o ambiente. <span class="nao-imprimir">Ao fechar ou recarregar a página, o resultado é apagado deste aparelho.</span></p>
-      <p class="so-impressao parametros">Aplicação: exposição de 3 segundos, intervalo de 1 segundo, duas tentativas por nível, padrões sorteados. Amplitude é o maior nível com pelo menos uma tentativa correta. Versão 1.1.0 da tarefa, em daniloap.github.io/teste-memoria-visual</p>
+      <p class="aviso">Este resultado não tem normas de comparação e não serve para diagnóstico. As normas do teste que inspirou a tarefa não se aplicam aqui: os padrões, a tela e o modo de responder são outros. <span class="nao-imprimir">Ao fechar ou recarregar a página, o resultado é apagado deste aparelho.</span></p>
+      <p class="so-impressao parametros">Aplicação: padrões fixos da forma indicada, metade das casas preenchidas, exposição de 3 segundos, intervalo de 1 segundo, três padrões por nível, término quando nenhum padrão do nível é reproduzido sem erro. Versão <span id="res-versao"></span> da tarefa, em daniloap.github.io/teste-memoria-visual</p>
     </section>
 
   </main>
@@ -165,6 +162,8 @@
   </footer>
 
   <script src="assets/config.js"></script>
+  <script src="assets/grades.js"></script>
+  <script src="assets/formas.js"></script>
   <script src="assets/teste.js"></script>
 </body>
 </html>
