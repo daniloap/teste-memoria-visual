@@ -105,6 +105,9 @@ function doPost(e) {
     if (jaRecebido_(aplicacoes, registro.id)) return json_({ ok: true, repetido: true });
 
     aplicacoes.appendRow(registro.linhaAplicacao);
+    // appendRow aplica às datas o formato padrão da planilha (mês/dia em planilhas
+    // com localidade dos EUA); o formato dia/mês/ano é reaplicado à linha nova.
+    aplicacoes.getRange(aplicacoes.getLastRow(), 2, 1, 2).setNumberFormat('dd/MM/yyyy HH:mm:ss');
     tentativas
       .getRange(tentativas.getLastRow() + 1, 1, registro.linhasTentativas.length, CAB_TENTATIVAS.length)
       .setValues(registro.linhasTentativas);
