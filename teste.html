@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Teste | Memória de padrões</title>
+  <meta name="description" content="Tarefa de amplitude de padrões visuais em grade. Demonstração sem normas e sem valor diagnóstico.">
+  <meta name="theme-color" content="#F1F4F0">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23F1F4F0'/%3E%3Crect x='4' y='4' width='11' height='11' rx='2' fill='%232440C9'/%3E%3Crect x='17' y='4' width='11' height='11' rx='2' fill='%23fff' stroke='%2317212B' stroke-width='2'/%3E%3Crect x='4' y='17' width='11' height='11' rx='2' fill='%23fff' stroke='%2317212B' stroke-width='2'/%3E%3Crect x='17' y='17' width='11' height='11' rx='2' fill='%232440C9'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="assets/estilo.css">
+</head>
+<body>
+  <a class="pular" href="#conteudo">Ir para o conteúdo</a>
+  <header class="topo">
+    <a class="marca" href="index.html">Memória de padrões</a>
+    <nav aria-label="Páginas do site">
+      <ul>
+        <li><a href="index.html">Início</a></li>
+        <li><a href="teste.html" aria-current="page">Teste</a></li>
+        <li><a href="sobre.html">Sobre</a></li>
+      </ul>
+    </nav>
+  </header>
+
+  <main class="pagina" id="conteudo">
+
+    <section class="tela" id="tela-instrucoes">
+      <h1>Teste de memória de padrões</h1>
+      <p class="introducao">Você verá uma grade com algumas casas preenchidas. Memorize quais são. Quando a grade voltar vazia, toque nas mesmas casas.</p>
+      <ol class="passos">
+        <li>O padrão fica visível por 3 segundos e some por 1 segundo.</li>
+        <li>Marque a quantidade de casas pedida e toque em Confirmar resposta. Para trocar, toque de novo em uma casa marcada.</li>
+        <li>Cada nível tem duas tentativas. O teste termina quando as duas têm erro.</li>
+      </ol>
+      <p class="texto">Faça em um lugar sem interrupções e mantenha a tela acesa. Comece por um treino, que não conta no resultado.</p>
+      <div class="acoes">
+        <button class="botao" type="button" id="btn-treino">Fazer o treino</button>
+      </div>
+      <noscript><p class="aviso">O teste precisa de JavaScript ativado no navegador.</p></noscript>
+    </section>
+
+    <section class="tela" id="tela-tentativa" hidden>
+      <p class="situacao" id="situacao"></p>
+      <div class="palco">
+        <div class="grade" id="grade" role="group" aria-label="Grade do teste"></div>
+      </div>
+      <p class="orientacao" id="orientacao" aria-live="polite"></p>
+      <div class="acoes acoes--centro">
+        <button class="botao" type="button" id="btn-confirmar" disabled>Confirmar resposta</button>
+      </div>
+    </section>
+
+    <section class="tela" id="tela-pausa" hidden>
+      <h1 id="pausa-titulo"></h1>
+      <p class="introducao" id="pausa-texto"></p>
+      <div class="palco">
+        <div class="grade" id="pausa-grade" role="img" aria-label="Padrão correto do treino" hidden></div>
+      </div>
+      <div class="acoes">
+        <button class="botao" type="button" id="pausa-principal"></button>
+        <button class="botao botao--secundario" type="button" id="pausa-secundario" hidden></button>
+      </div>
+    </section>
+
+    <section class="tela" id="tela-resultado" hidden>
+      <h1 id="resultado-titulo" tabindex="-1">Resultado</h1>
+      <dl class="resumo">
+        <dt>Amplitude <span>Maior nível com pelo menos uma tentativa correta</span></dt>
+        <dd id="res-amplitude"></dd>
+        <dt>Tentativas corretas <span>Todas as casas do padrão, sem engano</span></dt>
+        <dd id="res-corretas"></dd>
+        <dt>Casas certas <span>Soma de todas as tentativas</span></dt>
+        <dd id="res-casas"></dd>
+        <dt>Tempo médio de resposta <span>Da grade vazia até a confirmação</span></dt>
+        <dd id="res-tempo"></dd>
+      </dl>
+
+      <div class="rolagem">
+        <table class="registro">
+          <caption>Registro das tentativas</caption>
+          <thead>
+            <tr>
+              <th scope="col">Nível e tentativa</th>
+              <th scope="col">Padrão</th>
+              <th scope="col">Resposta</th>
+              <th scope="col">Casas certas</th>
+              <th scope="col">Tempo</th>
+            </tr>
+          </thead>
+          <tbody id="registro-corpo"></tbody>
+        </table>
+      </div>
+      <ul class="legenda" aria-label="Legenda da coluna Resposta">
+        <li><span class="mini"><i class="a"></i></span> casa certa</li>
+        <li><span class="mini"><i class="e"></i></span> marcada por engano</li>
+        <li><span class="mini"><i class="o"></i></span> casa omitida</li>
+      </ul>
+
+      <div class="acoes">
+        <button class="botao" type="button" id="btn-refazer">Refazer o teste</button>
+        <button class="botao botao--secundario" type="button" id="btn-csv">Baixar resultados em CSV</button>
+      </div>
+      <p class="aviso">Este resultado não tem normas de comparação e não serve para diagnóstico. Os padrões são sorteados a cada tentativa, e o desempenho varia com o aparelho e o ambiente. Ao fechar ou recarregar a página, o resultado é apagado.</p>
+    </section>
+
+  </main>
+
+  <footer class="rodape">
+    <p>Demonstração sem normas e sem valor diagnóstico. Nenhum dado é coletado.</p>
+    <p><a href="https://github.com/daniloap/teste-memoria-visual">Código no GitHub</a></p>
+  </footer>
+
+  <script src="assets/teste.js"></script>
+</body>
+</html>
